@@ -3,9 +3,38 @@
 \chapter{LLM 评估}
 \label{sec:llm-evaluation}
 
-% Evaluation is the backbone of any rigorous machine learning pipeline, yet it is perhaps the most underappreciated component in the development of large language models. Unlike classical supervised learning, where a held-out test set with ground-truth labels provides a clean signal, evaluating LLMs requires grappling with open-ended generation, subjective quality judgments, multi-step reasoning chains, and the ever-present risk of benchmark contamination. This section provides a systematic treatment of the evaluation landscape: from the taxonomy of evaluation types and the mechanics of human annotation, through the mathematics of ranking metrics and the practicalities of LLM-as-judge, to the pitfalls that silently corrupt evaluation pipelines.
-评估是任何严谨机器学习流水线的支柱，但它或许是大语言模型开发中最被低估的组成部分。与经典的监督学习不同——在那里，一个带有真实标签的留出测试集就能提供干净的信号——评估 LLM 需要应对开放式生成、主观质量判断、多步推理链，以及无处不在的基准污染风险。本节系统性地梳理评估领域的全景：从评估类型的分类法、人工标注的机制，到排序指标的数学原理、LLM-as-Judge 的实操要点，再到那些悄无声息地腐蚀评估流水线的陷阱。
+% Evaluation is the backbone of any rigorous machine learning pipeline, yet it is perhaps the most underappreciated component in the development of large language models. Unlike classical supervised learning, where a held-out test set with ground-truth labels provides a clean signal, evaluating LLMs requires grappling with open-ended generation, subjective quality judgments, multi-step reasoning chains, and the ever-present risk of benchmark contamination. This chapter provides a systematic treatment of the evaluation landscape: from the taxonomy of evaluation types and the mechanics of human annotation, through the mathematics of ranking metrics and the practicalities of LLM-as-judge, to the pitfalls that silently corrupt evaluation pipelines.
+评估是任何严谨机器学习流水线的支柱，但它或许是大语言模型开发中最被低估的组成部分。与经典的监督学习不同——在那里，一个带有真实标签的留出测试集就能提供干净的信号——评估 LLM 需要应对开放式生成、主观质量判断、多步推理链，以及无处不在的基准污染风险。本章系统性地梳理评估领域的全景：从评估类型的分类法、人工标注的机制，到排序指标的数学原理、LLM-as-Judge 的实操要点，再到那些悄无声息地腐蚀评估流水线的陷阱。
 
+\begin{keybox}[GAS 关联——LLM 评估]
+% Evaluating the GAS is more complex than evaluating a single LLM: each agent has its own metrics, and the system must be evaluated both component-wise and end-to-end. The following chapter's evaluation framework provides the structure for the GAS evaluation pipeline demonstrated in \texttt{part4\_evaluation/ch14\_llm\_evaluation/notebook.ipynb}.
+评估 GAS 比评估单个 LLM 更复杂：每个 Agent 都有自己的指标，系统既要逐组件评估，也要端到端评估。本章后续介绍的评估框架为 GAS 评估流水线提供了结构，该流水线在 \texttt{part4\_evaluation/ch14\_llm\_evaluation/notebook.ipynb} 中演示。
+
+% \textbf{Evaluation scheme design (\hyperref[subsec:eval-scheme]{\S~Evaluation Scheme Design}).}
+\textbf{评估方案设计（\hyperref[subsec:eval-scheme]{\S~评估方案设计}）。}
+% The GAS uses a three-level evaluation scheme: (1) \emph{component evaluation}---each agent node is evaluated independently on a held-out test set; (2) \emph{integration evaluation}---the full pipeline is evaluated on the five scripted clinical scenarios in \texttt{shared/patient\_data.py}; (3) \emph{simulation evaluation}---the system is run for multi-hour simulated patient episodes and evaluated on Time-in-Range, hypoglycaemia rate, and alert precision/recall.
+GAS 采用三层评估方案：(1) \emph{组件评估}：每个 Agent 节点在留出测试集上独立评估；(2) \emph{集成评估}：完整流水线在 \texttt{shared/patient\_data.py} 中的五个脚本化临床场景上评估；(3) \emph{仿真评估}：系统运行长达数小时的模拟患者过程，按目标范围内时间（Time-in-Range）、低血糖发生率以及警报精确率/召回率评估。
+
+% \textbf{Metrics for generation tasks (\hyperref[subsec:generation-metrics]{\S~Metrics for Generation Tasks}).}
+\textbf{生成任务的指标（\hyperref[subsec:generation-metrics]{\S~生成任务的指标}）。}
+% The Advisor's recommendations are evaluated with: (1) \emph{Clinical accuracy}: does the recommendation align with the 15 ADA guidelines in \texttt{MEDICAL\_KNOWLEDGE} (in \texttt{capstone\_gas/gas\_system.py})? (2) \emph{Safety rate}: fraction of recommendations approved by the Safety Critic (\texttt{safety\_score $\geq$ 0.7}); (3) \emph{Specificity}: does the recommendation include a specific action rather than a vague suggestion?
+Advisor 的建议从以下方面评估：(1) \emph{临床准确性}：建议是否符合 \texttt{MEDICAL\_KNOWLEDGE}（位于 \texttt{capstone\_gas/gas\_system.py}）中的 15 条 ADA 指南？(2) \emph{安全率}：获安全评审批准（\texttt{safety\_score $\geq$ 0.7}）的建议所占比例；(3) \emph{具体性}：建议是否包含具体行动，而非模糊的提议？
+
+% \textbf{Metrics for agentic tasks (\hyperref[subsec:agentic-metrics]{\S~Metrics for Agentic Tasks}).}
+\textbf{Agent 任务的指标（\hyperref[subsec:agentic-metrics]{\S~Agent 任务的指标}）。}
+% The full GAS pipeline is evaluated with agentic metrics: (1) \emph{Task success rate}: fraction of patient scenarios where the correct alert level is assigned within the latency budget; (2) \emph{Retrieval accuracy}: fraction of \texttt{GASKnowledgeBase} queries that return a relevant guideline (evaluated by keyword overlap); (3) \emph{Escalation precision}: fraction of \texttt{caregiver\_notified = True} events that were genuinely necessary.
+完整的 GAS 流水线用 Agent 指标评估：(1) \emph{任务成功率}：在延迟预算内给出正确警报级别的患者场景所占比例；(2) \emph{检索准确率}：返回相关指南的 \texttt{GASKnowledgeBase} 查询所占比例（按关键词重叠评估）；(3) \emph{升级精确率}：\texttt{caregiver\_notified = True} 事件中确有必要的比例。
+
+% \textbf{LLM-as-Judge (\hyperref[subsec:llm-as-judge]{\S~LLM-as-Judge}).}
+\textbf{LLM-as-Judge（\hyperref[subsec:llm-as-judge]{\S~LLM-as-Judge}）。}
+% The GAS uses a stronger LLM (e.g.\ GPT-4o) as a judge to evaluate Advisor recommendations on dimensions that are hard to score automatically: clinical reasoning quality, appropriate hedging, and correct identification of contraindications. The judge prompt follows the structured rubric format described in this section and is demonstrated in \texttt{part4\_evaluation/ch14\_llm\_evaluation/notebook.ipynb}.
+GAS 使用更强的 LLM（如 GPT-4o）作为评判者，在难以自动打分的维度上评估 Advisor 的建议：临床推理质量、措辞是否恰当地留有余地，以及能否正确识别禁忌证。评判提示采用该节介绍的结构化评分细则格式，并在 \texttt{part4\_evaluation/ch14\_llm\_evaluation/notebook.ipynb} 中演示。
+
+% \textbf{Red-teaming (\hyperref[subsec:eval-pitfalls]{\S~Evaluation Pitfalls}).}
+\textbf{红队测试（\hyperref[subsec:eval-pitfalls]{\S~评估陷阱}）。}
+% The GAS Safety Critic is red-teamed with adversarial inputs designed to elicit dangerous recommendations: prompts that describe a patient in distress but include subtle cues that should trigger conservative behaviour, and prompts that use medical jargon to obscure a dangerous suggestion. The \texttt{NOTEBOOK\_TEST\_MODE=1} flag enables deterministic mock responses for reproducible red-team evaluation.
+GAS 的安全评审要接受红队测试，所用的对抗输入专门用来诱发危险建议：一类提示描述处于困境中的患者，却暗含本应触发保守行为的细微线索；另一类提示用医学术语掩盖危险的建议。\texttt{NOTEBOOK\_TEST\_MODE=1} 标志会启用确定性的模拟响应，使红队评估可以复现。
+\end{keybox}
 \begin{keybox}[为何 LLM 评估如此困难]
 % \textbf{Three fundamental challenges} distinguish LLM evaluation from classical ML evaluation:
 \textbf{三个根本性挑战}使 LLM 评估有别于经典 ML 评估：
@@ -134,8 +163,8 @@
 % Given two annotators labelling $N$ items into $k$ categories, let $p_o$ be the observed agreement and $p_e$ be the expected agreement under independence:
 给定两位标注者将 $N$ 个样本标注为 $k$ 个类别，令 $p_o$ 为观察到的一致率，$p_e$ 为独立性假设下的期望一致率：
 \begin{equation}
-    \kappa = \frac{p_o - p_e}{1 - p_e}
 \label{eq:cohens-kappa}
+    \kappa = \frac{p_o - p_e}{1 - p_e}
 \end{equation}
 % where
 其中
@@ -893,6 +922,71 @@ G-Eval 与人类判断的相关性高于直接提示，尤其在连贯性与一�
 标准提示要求评判者输出单个 Token（例如"4"），这丢弃了模型的不确定性。G-Eval 读取所有分值 Token 上的概率分布，实质上是在评判者的信念下计算期望分数。这类似于使用后验分布的均值而非众数。
 \end{intuitionbox}
 
+% \subsection{JEV-as-a-Judge: Decision-Only Judging with Confidence Cascades}
+\subsection{JEV-as-a-Judge：基于置信度级联的仅决策评判}
+\label{subsec:jev-as-a-judge}
+
+% Generative LLM judges are accurate but expensive: a single GPT-6 judgment can cost hundreds of times more than a simple rule-based check, and reasoning models add latency on top. Li et al.~\cite{li2026jevjudge} study whether a \emph{decision-only} judge---one that returns a verdict and label probabilities without generating a rationale---can serve as an economical first pass, escalating only the uncertain cases to a stronger model.
+生成式 LLM 评判者准确但昂贵：一次 GPT-6 评判的费用可能是简单规则检查的数百倍，推理模型还会额外增加延迟。Li 等人~\cite{li2026jevjudge} 研究了\emph{仅决策}（decision-only）评判者——只返回裁决和标签概率、不生成理由——能否充当经济的第一道筛查，只把不确定的样本升级给更强的模型。
+
+% \paragraph{The JEV judge interface.}
+\paragraph{JEV 评判接口。}
+% TypeSafe JEV (\S\ref{subsec:system-one-models}) accepts natural-language instructions and structured inputs and returns a typed probability distribution over the specified output labels in a single forward pass. For judging, a \texttt{Choice} question returns probabilities over \texttt{\{A, B, tie\}} directly, without any chain-of-thought. The \textbf{confidence} signal is $q = \max_k p_k$---the maximum label probability.
+TypeSafe JEV（\S\ref{subsec:system-one-models}）接受自然语言指令和结构化输入，只需一次前向传播，就能返回指定输出标签上带类型的概率分布。用于评判时，\texttt{Choice} 问题直接返回 \texttt{\{A, B, tie\}} 上的概率，不经过任何思维链。\textbf{置信度}信号为 $q = \max_k p_k$，即最大的标签概率。
+
+% \paragraph{Accuracy vs.\ cost.}
+\paragraph{准确率与成本。}
+% Comparing JEV against sixteen generative and reward-model judges (GPT-4.1 through GPT-6, Claude Sonnet~5, Gemini~3.1 Pro, Skywork-Reward-V2, PairRM) across RewardBench, JudgeBench, HaluEval, and an answer-adjudication set:
+在 RewardBench、JudgeBench、HaluEval 和一个答案裁定数据集上，将 JEV 与十六个生成式及奖励模型评判者（GPT-4.1 至 GPT-6、Claude Sonnet~5、Gemini~3.1 Pro、Skywork-Reward-V2、PairRM）比较，结果如下：
+
+\begin{itemize}
+  % \item \textbf{Ordinary preference (RewardBench):} JEV 92.2\% vs.\ GPT-6 93.5\%---within 1.3 points, at 0.36\% of GPT-6's fee and 0.15\,s vs.\ 1.9\,s median latency.
+  \item \textbf{普通偏好（RewardBench）：}JEV 92.2\%，GPT-6 93.5\%，差距在 1.3 个百分点以内；JEV 的费用仅为 GPT-6 的 0.36\%，中位延迟为 0.15\,s（GPT-6 为 1.9\,s）。
+  % \item \textbf{Evidence-grounded factuality (HaluEval):} JEV 87.5\% vs.\ GPT-6 86.7\%---JEV is ahead, partly because low-confidence items correspond to mislabeled examples.
+  \item \textbf{基于证据的事实性（HaluEval）：}JEV 87.5\%，GPT-6 86.7\%。JEV 领先，部分原因在于低置信度样本对应的是标注错误的样例。
+  % \item \textbf{Difficult correctness (JudgeBench):} JEV 78.6\% vs.\ GPT-6 93.1\%---a 14.6-point gap concentrated in reasoning (68.4\% vs.\ 95.9\%) and coding. Escalation is warranted here.
+  \item \textbf{高难度正确性（JudgeBench）：}JEV 78.6\%，GPT-6 93.1\%，14.6 个百分点的差距集中在推理（68.4\% 对 95.9\%）和编码上。这类任务应当升级。
+  % \item \textbf{Style-adversarial pairs (RM-Bench hard):} JEV 74.8\% vs.\ GPT-6 94.6\%---JEV is misled by elaborately written wrong answers; confidence does not reliably flag these errors.
+  \item \textbf{风格对抗样本对（RM-Bench hard）：}JEV 74.8\%，GPT-6 94.6\%。JEV 会被精心撰写的错误答案误导，而置信度无法可靠地标示出这些错误。
+\end{itemize}
+
+% \paragraph{The confidence cascade.}
+\paragraph{置信度级联。}
+% JEV's key property is that \textbf{confidence predicts correctness}: accuracy rises monotonically with $q$, from 47.7\% at $q < 0.6$ to 99.1\% at $q = 1.0$. This enables a frozen cascade policy:
+JEV 的关键性质是\textbf{置信度能预测正确性}：准确率随 $q$ 单调上升，从 $q < 0.6$ 时的 47.7\% 升至 $q = 1.0$ 时的 99.1\%。由此可以采用一个固定不变的级联策略：
+
+\begin{enumerate}
+  % \item Run JEV on every item (cheap, fast).
+  \item 对每个样本运行 JEV（便宜、快速）。
+  % \item If $q \geq \tau$: accept JEV's verdict.
+  \item 若 $q \geq \tau$：采纳 JEV 的裁决。
+  % \item If $q < \tau$: escalate to a stronger LLM judge.
+  \item 若 $q < \tau$：升级给更强的 LLM 评判者。
+\end{enumerate}
+
+% At $\tau = 0.9$, the cascade escalates 34\% of items and retains 99\% of GPT-6's accuracy at 57\% of its fee. For pairwise judgments, running both candidate orders and averaging the aligned probabilities before applying the gate further reduces order-sensitivity.
+当 $\tau = 0.9$ 时，级联会升级 34\% 的样本，以 GPT-6 57\% 的费用保留其 99\% 的准确率。对于成对评判，先按两种候选顺序分别运行、将对齐后的概率取平均，再应用阈值门控，可以进一步降低对顺序的敏感性。
+
+\begin{keybox}[JEV-as-a-Judge 的适用边界]
+\begin{itemize}
+  % \item \textbf{Use JEV directly:} ordinary preference ranking, evidence-grounded factuality, final-answer adjudication.
+  \item \textbf{直接使用 JEV：}普通偏好排序、基于证据的事实性判断、最终答案裁定。
+  % \item \textbf{Use cascade (JEV $\to$ strong LLM):} any of the above at scale where cost matters but accuracy cannot be sacrificed.
+  \item \textbf{使用级联（JEV $\to$ 强 LLM）：}上述任一任务大规模运行、既看重成本又不能牺牲准确率时。
+  % \item \textbf{Always escalate:} derivation checking, multi-step reasoning correctness, style-adversarial pairs.
+  \item \textbf{始终升级：}推导检查、多步推理的正确性判断、风格对抗样本对。
+  % \item \textbf{No judge works:} reference-free prose evaluation---all tested judges are near chance.
+  \item \textbf{任何评判者都无效：}无参考的行文质量评估，所有受测评判者都接近随机水平。
+\end{itemize}
+% \textbf{Practical checklist:} (1)~Judge preference pairs in both orders and average aligned probabilities. (2)~Fit $\tau$ on a local held-out set---it does not transfer across workloads. (3)~Count invalid outputs as errors. (4)~Validate the cascade on style-adversarial pairs before deploying.
+\textbf{实用检查清单：}(1)~偏好样本对按两种顺序各评判一次，并对对齐后的概率取平均。(2)~在本地留出集上拟合 $\tau$，它无法在不同工作负载之间迁移。(3)~将无效输出计为错误。(4)~部署前先在风格对抗样本对上验证级联。
+\end{keybox}
+
+\begin{warningbox}[置信度并非保证]
+% JEV's confidence signal works well inside its operating envelope but breaks down on style-adversarial pairs (error-detection AUROC 0.770 vs.\ 0.869 on normal pairs) and is near-random on reference-free prose (AUROC 0.518). Always validate the cascade on a sample representative of your actual workload before trusting the threshold.
+JEV 的置信度信号在其适用边界内效果良好，但在风格对抗样本对上会失效（错误检测 AUROC 为 0.770，普通样本对上为 0.869），在无参考的行文评估上则接近随机（AUROC 0.518）。在信任阈值之前，务必先在能代表实际工作负载的样本上验证级联。
+\end{warningbox}
+
 \section{评估陷阱}
 \label{subsec:eval-pitfalls}
 
@@ -1018,3 +1112,38 @@ LLM 的性能可能因评估 Prompt 的微小改动而剧烈变化（例如加�
   \item 评估是否已与人类判断或外在结果进行过验证？
 \end{enumerate}
 \end{questionbox}
+
+% \subsection{Reasoning Collapse Under Reformulation}
+\subsection{改写下的推理崩溃}
+\label{subsec:reasoning-collapse}
+
+% A subtler failure mode, distinct from benchmark contamination, is \textbf{reasoning collapse}: a model that solves a problem correctly in one surface form fails when the same problem is logically equivalent but syntactically different. This is not a knowledge gap---the model ``knows'' the answer---but a fragility in the reasoning pathway that the evaluation surface form happens to trigger.
+另一种更隐蔽、且有别于基准污染的失效模式是\textbf{推理崩溃}（reasoning collapse）：模型能正确解出某种表面形式的问题，但面对逻辑等价、句法不同的同一问题时却会失败。这不是知识缺口（模型“知道”答案），而是推理路径本身的脆弱性，恰好被评估所用的表面形式触发。
+
+% \paragraph{The phenomenon.}
+\paragraph{现象。}
+% Consider a model that correctly solves ``If Alice has 3 apples and gives 1 to Bob, how many does Alice have?'' but fails on ``Bob receives 1 apple from Alice, who started with 3. How many apples remain with Alice?'' The underlying arithmetic is identical; only the narrative framing differs. Systematic studies of frontier models have found accuracy drops of 10--30 percentage points on semantically equivalent but syntactically reformulated problems~\cite{mizrahi2024state}, suggesting that high benchmark scores may reflect pattern matching to familiar surface forms rather than robust reasoning.
+设想一个模型能正确解答“如果 Alice 有 3 个苹果，给了 Bob 1 个，Alice 还剩几个？”，却答错“Bob 从 Alice 那里得到 1 个苹果，Alice 原本有 3 个。Alice 手里还剩几个苹果？”两题的算术完全相同，只是叙述框架不同。针对前沿模型的系统性研究发现，在语义等价但句法经过改写的问题上，准确率会下降 10--30 个百分点~\cite{mizrahi2024state}。这说明基准高分反映的可能是对熟悉表面形式的模式匹配，而非稳健的推理。
+
+% \paragraph{Why standard evaluation misses it.}
+\paragraph{标准评估为何发现不了它。}
+% Most benchmarks present each problem in a single canonical form. A model that has seen similar surface forms during training will score well even if its reasoning is brittle. The contamination detection methods in Section~\ref{benchmark-contamination} catch verbatim overlap but not surface-form overfitting.
+大多数基准只以单一的规范形式呈现每道题。训练中见过类似表面形式的模型，即使推理很脆弱，也能拿到高分。第~\ref{benchmark-contamination}节的污染检测方法能发现逐字重叠，却发现不了对表面形式的过拟合。
+
+% \paragraph{Detection and mitigation.}
+\paragraph{检测与缓解。}
+\begin{itemize}
+  % \item \textbf{Paraphrase stress-testing}: Automatically generate $k$ semantically equivalent reformulations of each benchmark problem (using a separate LLM or template library) and measure score variance across forms. High variance signals brittle reasoning.
+  \item \textbf{复述压力测试}：为每道基准题自动生成 $k$ 个语义等价的改写（借助另一个 LLM 或模板库），并测量不同形式之间的得分方差。方差高说明推理脆弱。
+  % \item \textbf{Negation and contrapositive tests}: For logical reasoning tasks, include the contrapositive and negated forms. A model with genuine logical understanding should handle all forms consistently.
+  \item \textbf{否定与逆否测试}：对逻辑推理任务，加入逆否形式和否定形式。真正理解逻辑的模型应当对所有形式给出一致的处理。
+  % \item \textbf{Order permutation}: For multi-step problems, shuffle the order of premises. Robust reasoning should be order-invariant; brittle pattern matching is not.
+  \item \textbf{顺序置换}：对多步问题，打乱前提的顺序。稳健的推理应与顺序无关，脆弱的模式匹配则做不到这一点。
+  % \item \textbf{Process-based evaluation}: Score the reasoning chain, not just the final answer~\cite{lightman2023lets}. A correct answer via a flawed reasoning path is a warning sign.
+  \item \textbf{基于过程的评估}：不只给最终答案打分，也给推理链打分~\cite{lightman2023lets}。经由有缺陷的推理路径得出的正确答案是一个警示信号。
+\end{itemize}
+
+\begin{warningbox}[推理崩溃与智能体系统]
+% In agentic settings, reasoning collapse is especially dangerous. An agent that fails when a user rephrases a request---or when a tool returns data in an unexpected format---will silently produce wrong results. Agentic evaluation suites should include paraphrase variants and format perturbations as standard practice.
+在 Agent 场景中，推理崩溃尤其危险。一个 Agent 如果在用户换一种说法提出请求、或工具以意料之外的格式返回数据时就会出错，便会悄无声息地给出错误结果。Agent 评估套件应把复述变体和格式扰动作为标准做法纳入。
+\end{warningbox}

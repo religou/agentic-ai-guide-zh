@@ -1,0 +1,396 @@
+\appendix
+
+% \chapter{Mathematical Background}
+\chapter{数学背景}
+\label{app:math-background}
+
+% This appendix collects the mathematical prerequisites assumed throughout the book. No derivations are given; the goal is to provide a compact reference so that readers can identify gaps and fill them before engaging with the main text. Each section points to the chapters where the concept is most heavily used.
+本附录汇总了全书默认读者已掌握的数学预备知识。这里不给出推导，目的是提供一份简明的参考，帮助读者在阅读正文之前发现并补上知识缺口。每一节都会指出相关概念用得最多的章节。
+
+%% ---------------------------------------------------------------
+% \section{Linear Algebra}
+\section{线性代数}
+\label{app:linear-algebra}
+
+% \emph{Used in: Chapters 1--3 (attention, embeddings, weight matrices), Chapter 2 (GPU memory), Chapters 4--12 (policy gradient derivations).}
+\emph{用于：第 1--3 章（注意力、嵌入、权重矩阵）、第 2 章（GPU 显存）、第 4--12 章（策略梯度推导）。}
+
+% \paragraph{Vectors.}
+\paragraph{向量。}
+% A \textbf{vector} $\mathbf{x} \in \mathbb{R}^n$ is an ordered list of $n$ real numbers, written as a column:
+\textbf{向量} $\mathbf{x} \in \mathbb{R}^n$ 是由 $n$ 个实数组成的有序列表，写成列的形式：
+\[
+\mathbf{x} = \begin{bmatrix} x_1 \\ x_2 \\ \vdots \\ x_n \end{bmatrix}
+\]
+% Vectors support element-wise addition ($\mathbf{x} + \mathbf{y}$) and scalar multiplication ($c\mathbf{x}$). In LLMs, token embeddings, hidden states, and attention queries/keys/values are all vectors.
+向量支持逐元素加法（$\mathbf{x} + \mathbf{y}$）和标量乘法（$c\mathbf{x}$）。在 LLM 中，token 嵌入、隐藏状态以及注意力中的查询/键/值都是向量。
+
+% \paragraph{Matrices.}
+\paragraph{矩阵。}
+% A \textbf{matrix} $\mathbf{A} \in \mathbb{R}^{m \times n}$ has $m$ rows and $n$ columns. Entry $A_{ij}$ is in row $i$, column $j$. The \textbf{transpose} $\mathbf{A}^\top \in \mathbb{R}^{n \times m}$ swaps rows and columns: $(\mathbf{A}^\top)_{ij} = A_{ji}$. Weight matrices in transformer layers ($\mathbf{W}_Q$, $\mathbf{W}_K$, $\mathbf{W}_V$, $\mathbf{W}_O$, $\mathbf{W}_{\mathrm{ff}}$) are all matrices.
+\textbf{矩阵} $\mathbf{A} \in \mathbb{R}^{m \times n}$ 有 $m$ 行、$n$ 列，元素 $A_{ij}$ 位于第 $i$ 行第 $j$ 列。\textbf{转置} $\mathbf{A}^\top \in \mathbb{R}^{n \times m}$ 交换行与列：$(\mathbf{A}^\top)_{ij} = A_{ji}$。Transformer 层中的权重（$\mathbf{W}_Q$、$\mathbf{W}_K$、$\mathbf{W}_V$、$\mathbf{W}_O$、$\mathbf{W}_{\mathrm{ff}}$）都是矩阵。
+
+% \paragraph{Matrix multiplication.}
+\paragraph{矩阵乘法。}
+% The product $\mathbf{C} = \mathbf{A}\mathbf{B}$ requires $\mathbf{A} \in \mathbb{R}^{m \times k}$ and $\mathbf{B} \in \mathbb{R}^{k \times n}$, yielding $\mathbf{C} \in \mathbb{R}^{m \times n}$:
+乘积 $\mathbf{C} = \mathbf{A}\mathbf{B}$ 要求 $\mathbf{A} \in \mathbb{R}^{m \times k}$、$\mathbf{B} \in \mathbb{R}^{k \times n}$，结果为 $\mathbf{C} \in \mathbb{R}^{m \times n}$：
+\[
+C_{ij} = \sum_{l=1}^{k} A_{il} B_{lj}
+\]
+% Matrix--vector multiplication $\mathbf{A}\mathbf{x}$ (where $\mathbf{x} \in \mathbb{R}^n$) is the special case $k=n$, $m=1$, producing a vector in $\mathbb{R}^m$. This is the core operation in every linear layer: $\mathbf{h} = \mathbf{W}\mathbf{x} + \mathbf{b}$.
+矩阵–向量乘法 $\mathbf{A}\mathbf{x}$（其中 $\mathbf{x} \in \mathbb{R}^n$）是 $k=n$、$m=1$ 的特例，结果是 $\mathbb{R}^m$ 中的向量。这是每个线性层的核心运算：$\mathbf{h} = \mathbf{W}\mathbf{x} + \mathbf{b}$。
+
+% \textbf{Key identities:}
+\textbf{重要恒等式：}
+\begin{align}
+(\mathbf{A}\mathbf{B})^\top &= \mathbf{B}^\top\mathbf{A}^\top \\
+(\mathbf{A}\mathbf{B})\mathbf{C} &= \mathbf{A}(\mathbf{B}\mathbf{C}) \quad \text{(associative)} \\
+(\mathbf{A}\mathbf{B})^{-1} &= \mathbf{B}^{-1}\mathbf{A}^{-1} \quad \text{(when inverses exist)}
+\end{align}
+% Note: matrix multiplication is \emph{not} commutative in general ($\mathbf{A}\mathbf{B} \neq \mathbf{B}\mathbf{A}$).
+注意：矩阵乘法一般\emph{不}满足交换律（$\mathbf{A}\mathbf{B} \neq \mathbf{B}\mathbf{A}$）。
+
+% \paragraph{Special matrices.}
+\paragraph{特殊矩阵。}
+\begin{itemize}
+  % \item \textbf{Identity matrix} $\mathbf{I}_n$: diagonal entries are 1, all others 0. $\mathbf{A}\mathbf{I} = \mathbf{I}\mathbf{A} = \mathbf{A}$.
+  \item \textbf{单位矩阵} $\mathbf{I}_n$：对角元素为 1，其余元素均为 0。$\mathbf{A}\mathbf{I} = \mathbf{I}\mathbf{A} = \mathbf{A}$。
+  % \item \textbf{Diagonal matrix}: non-zero entries only on the main diagonal. Scaling operation.
+  \item \textbf{对角矩阵}：非零元素只出现在主对角线上，对应缩放操作。
+  % \item \textbf{Symmetric matrix}: $\mathbf{A} = \mathbf{A}^\top$. Covariance matrices and Gram matrices are symmetric.
+  \item \textbf{对称矩阵}：$\mathbf{A} = \mathbf{A}^\top$。协方差矩阵和 Gram 矩阵都是对称矩阵。
+  % \item \textbf{Orthogonal matrix}: $\mathbf{Q}^\top\mathbf{Q} = \mathbf{Q}\mathbf{Q}^\top = \mathbf{I}$. Columns are orthonormal. Orthogonal transformations preserve lengths and angles (rotations, reflections).
+  \item \textbf{正交矩阵}：$\mathbf{Q}^\top\mathbf{Q} = \mathbf{Q}\mathbf{Q}^\top = \mathbf{I}$，各列标准正交。正交变换保持长度和角度不变（旋转、反射）。
+  % \item \textbf{Positive semi-definite (PSD)}: $\mathbf{A}$ is PSD if $\mathbf{x}^\top\mathbf{A}\mathbf{x} \geq 0$ for all $\mathbf{x}$. All eigenvalues are $\geq 0$. Attention score matrices and covariance matrices are PSD.
+  \item \textbf{半正定（PSD）}：若对所有 $\mathbf{x}$ 都有 $\mathbf{x}^\top\mathbf{A}\mathbf{x} \geq 0$，则 $\mathbf{A}$ 为半正定矩阵，其所有特征值均 $\geq 0$。注意力分数矩阵和协方差矩阵都是半正定的。
+\end{itemize}
+
+% \paragraph{Dot product and inner product.}
+\paragraph{点积与内积。}
+% The \textbf{dot product} of two vectors $\mathbf{x}, \mathbf{y} \in \mathbb{R}^n$:
+两个向量 $\mathbf{x}, \mathbf{y} \in \mathbb{R}^n$ 的\textbf{点积}为：
+\[
+\mathbf{x} \cdot \mathbf{y} = \mathbf{x}^\top \mathbf{y} = \sum_{i=1}^n x_i y_i
+\]
+% It measures alignment: positive when vectors point in the same direction, zero when orthogonal, negative when opposing. The \textbf{scaled dot-product attention} in transformers computes $\frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_k}}$, which is a matrix of dot products between all query--key pairs.
+点积衡量两个向量的对齐程度：方向相同时为正，正交时为零，方向相反时为负。Transformer 中的\textbf{缩放点积注意力}计算 $\frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_k}}$，即由所有查询–键对的点积构成的矩阵。
+
+% \paragraph{Norms.}
+\paragraph{范数。}
+% A \textbf{norm} $\|\cdot\|$ measures the size of a vector. The most common:
+\textbf{范数} $\|\cdot\|$ 衡量向量的大小。最常用的几种如下：
+\begin{itemize}
+  % \item $\ell_1$ norm: $\|\mathbf{x}\|_1 = \sum_i |x_i|$ (sum of absolute values; promotes sparsity)
+  \item $\ell_1$ 范数：$\|\mathbf{x}\|_1 = \sum_i |x_i|$（各元素绝对值之和；促进稀疏性）
+  % \item $\ell_2$ norm (Euclidean): $\|\mathbf{x}\|_2 = \sqrt{\sum_i x_i^2} = \sqrt{\mathbf{x}^\top\mathbf{x}}$ (geometric length)
+  \item $\ell_2$ 范数（欧几里得范数）：$\|\mathbf{x}\|_2 = \sqrt{\sum_i x_i^2} = \sqrt{\mathbf{x}^\top\mathbf{x}}$（几何长度）
+  % \item $\ell_\infty$ norm: $\|\mathbf{x}\|_\infty = \max_i |x_i|$ (largest absolute entry)
+  \item $\ell_\infty$ 范数：$\|\mathbf{x}\|_\infty = \max_i |x_i|$（绝对值最大的元素）
+\end{itemize}
+% The $\ell_2$ norm appears in weight decay regularization ($\lambda\|\theta\|_2^2$), gradient clipping, and RMS normalization (RMSNorm divides by $\|\mathbf{x}\|_2 / \sqrt{n}$).
+$\ell_2$ 范数出现在权重衰减正则化（$\lambda\|\theta\|_2^2$）、梯度裁剪和 RMS 归一化（RMSNorm 除以 $\|\mathbf{x}\|_2 / \sqrt{n}$）中。
+
+% \paragraph{Cosine similarity.}
+\paragraph{余弦相似度。}
+\[
+\cos(\mathbf{x}, \mathbf{y}) = \frac{\mathbf{x}^\top \mathbf{y}}{\|\mathbf{x}\|_2 \|\mathbf{y}\|_2} \in [-1, 1]
+\]
+% Value $+1$: identical direction. Value $0$: orthogonal. Value $-1$: opposite direction. Used in embedding retrieval (RAG, Chapter~16) and similarity search.
+取值 $+1$ 表示方向相同，$0$ 表示正交，$-1$ 表示方向相反。余弦相似度用于嵌入检索（RAG，第~16~章）和相似度搜索。
+
+% \paragraph{Linear independence and rank.}
+\paragraph{线性无关与秩。}
+% Vectors $\mathbf{v}_1, \ldots, \mathbf{v}_k$ are \textbf{linearly independent} if no vector can be written as a linear combination of the others. The \textbf{rank} of a matrix $\mathbf{A}$ is the maximum number of linearly independent rows (or columns). A matrix is \textbf{full rank} if $\mathrm{rank}(\mathbf{A}) = \min(m, n)$. Low-rank structure is central to LoRA (Chapter~3): weight updates $\Delta\mathbf{W} = \mathbf{B}\mathbf{A}$ are constrained to rank $r \ll \min(m,n)$, drastically reducing trainable parameters.
+如果向量 $\mathbf{v}_1, \ldots, \mathbf{v}_k$ 中没有任何一个能写成其余向量的线性组合，则称它们\textbf{线性无关}。矩阵 $\mathbf{A}$ 的\textbf{秩}是其线性无关的行（或列）的最大个数。若 $\mathrm{rank}(\mathbf{A}) = \min(m, n)$，则称矩阵\textbf{满秩}。低秩结构是 LoRA（第~3~章）的核心：权重更新 $\Delta\mathbf{W} = \mathbf{B}\mathbf{A}$ 的秩被限制为 $r \ll \min(m,n)$，可训练参数因此大幅减少。
+
+% \paragraph{Eigenvalues and eigenvectors.}
+\paragraph{特征值与特征向量。}
+% For a square matrix $\mathbf{A} \in \mathbb{R}^{n \times n}$, a non-zero vector $\mathbf{v}$ is an \textbf{eigenvector} with \textbf{eigenvalue} $\lambda$ if:
+对于方阵 $\mathbf{A} \in \mathbb{R}^{n \times n}$，若非零向量 $\mathbf{v}$ 满足下式，则 $\mathbf{v}$ 是\textbf{特征向量}，$\lambda$ 是对应的\textbf{特征值}：
+\[
+\mathbf{A}\mathbf{v} = \lambda\mathbf{v}
+\]
+% Intuitively, $\mathbf{A}$ only scales $\mathbf{v}$, not rotates it. A symmetric matrix has $n$ real eigenvalues and orthogonal eigenvectors. The \textbf{eigendecomposition} $\mathbf{A} = \mathbf{Q}\boldsymbol{\Lambda}\mathbf{Q}^\top$ (for symmetric $\mathbf{A}$) expresses the matrix in terms of its eigenvectors (columns of $\mathbf{Q}$) and eigenvalues (diagonal of $\boldsymbol{\Lambda}$). Eigenvalues govern the stability of gradient flow: if the Hessian of the loss has large eigenvalues, training is sensitive to learning rate.
+直观地说，$\mathbf{A}$ 只缩放 $\mathbf{v}$，而不旋转它。对称矩阵有 $n$ 个实特征值，且特征向量相互正交。\textbf{特征值分解} $\mathbf{A} = \mathbf{Q}\boldsymbol{\Lambda}\mathbf{Q}^\top$（适用于对称矩阵 $\mathbf{A}$）用特征向量（$\mathbf{Q}$ 的列）和特征值（$\boldsymbol{\Lambda}$ 的对角线）来表示矩阵。特征值决定梯度流的稳定性：如果损失的海森矩阵有较大的特征值，训练就会对学习率很敏感。
+
+% \paragraph{Singular Value Decomposition (SVD).}
+\paragraph{奇异值分解（SVD）。}
+% Any matrix $\mathbf{A} \in \mathbb{R}^{m \times n}$ (not necessarily square) can be factored as:
+任意矩阵 $\mathbf{A} \in \mathbb{R}^{m \times n}$（不必是方阵）都可以分解为：
+\[
+\mathbf{A} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^\top
+\]
+% where $\mathbf{U} \in \mathbb{R}^{m \times m}$ and $\mathbf{V} \in \mathbb{R}^{n \times n}$ are orthogonal matrices, and $\boldsymbol{\Sigma} \in \mathbb{R}^{m \times n}$ is diagonal with non-negative entries $\sigma_1 \geq \sigma_2 \geq \cdots \geq 0$ called \textbf{singular values}. The columns of $\mathbf{U}$ are \textbf{left singular vectors}; columns of $\mathbf{V}$ are \textbf{right singular vectors}.
+其中 $\mathbf{U} \in \mathbb{R}^{m \times m}$ 和 $\mathbf{V} \in \mathbb{R}^{n \times n}$ 是正交矩阵，$\boldsymbol{\Sigma} \in \mathbb{R}^{m \times n}$ 是对角矩阵，其非负对角元素 $\sigma_1 \geq \sigma_2 \geq \cdots \geq 0$ 称为\textbf{奇异值}。$\mathbf{U}$ 的列是\textbf{左奇异向量}，$\mathbf{V}$ 的列是\textbf{右奇异向量}。
+
+% This is the mathematical foundation of LoRA: pre-trained weight matrices have approximately low-rank structure, so their updates can be efficiently parameterized as $\Delta\mathbf{W} = \mathbf{B}\mathbf{A}$ with $\mathrm{rank}(\Delta\mathbf{W}) = r$.
+这正是 LoRA 的数学基础：预训练权重矩阵近似具有低秩结构，因此其更新可以高效地参数化为 $\Delta\mathbf{W} = \mathbf{B}\mathbf{A}$，且 $\mathrm{rank}(\Delta\mathbf{W}) = r$。
+
+% \paragraph{Tensors.}
+\paragraph{张量。}
+% A \textbf{tensor} is a multi-dimensional generalization of vectors (1D) and matrices (2D). A 3D tensor $\mathcal{X} \in \mathbb{R}^{a \times b \times c}$ has three axes. In deep learning, activations are typically 3D tensors of shape $(\text{batch}, \text{sequence}, \text{hidden})$. Attention scores are 4D: $(\text{batch}, \text{heads}, \text{seq}, \text{seq})$. PyTorch's \texttt{torch.Tensor} and NumPy's \texttt{ndarray} implement tensor operations with automatic broadcasting.
+\textbf{张量}是向量（一维）和矩阵（二维）向多维的推广。三维张量 $\mathcal{X} \in \mathbb{R}^{a \times b \times c}$ 有三个轴。在深度学习中，激活值通常是形状为 $(\text{batch}, \text{sequence}, \text{hidden})$ 的三维张量；注意力分数则是四维的：$(\text{batch}, \text{heads}, \text{seq}, \text{seq})$。PyTorch 的 \texttt{torch.Tensor} 和 NumPy 的 \texttt{ndarray} 都实现了带自动广播的张量运算。
+
+% \paragraph{Broadcasting.}
+\paragraph{广播。}
+% When operating on tensors of different shapes, \textbf{broadcasting} automatically expands dimensions of size 1 to match the other operand. For example, adding a bias vector $\mathbf{b} \in \mathbb{R}^d$ to a batch of activations $\mathbf{H} \in \mathbb{R}^{B \times d}$ broadcasts $\mathbf{b}$ across the batch dimension. Understanding broadcasting is essential for reading and writing efficient PyTorch code.
+对形状不同的张量做运算时，\textbf{广播}会自动扩展大小为 1 的维度，使其与另一个操作数匹配。例如，把偏置向量 $\mathbf{b} \in \mathbb{R}^d$ 加到一批激活值 $\mathbf{H} \in \mathbb{R}^{B \times d}$ 上时，$\mathbf{b}$ 会沿批次维度广播。要读懂和写出高效的 PyTorch 代码，必须理解广播。
+
+% \paragraph{Trace and determinant.}
+\paragraph{迹与行列式。}
+% For a square matrix $\mathbf{A} \in \mathbb{R}^{n \times n}$:
+对于方阵 $\mathbf{A} \in \mathbb{R}^{n \times n}$：
+\begin{itemize}
+  % \item \textbf{Trace}: $\mathrm{tr}(\mathbf{A}) = \sum_i A_{ii}$ (sum of diagonal entries $=$ sum of eigenvalues).
+  \item \textbf{迹}：$\mathrm{tr}(\mathbf{A}) = \sum_i A_{ii}$（对角元素之和 $=$ 特征值之和）。
+  % \item \textbf{Determinant}: $\det(\mathbf{A})$ measures the volume scaling factor of the linear transformation. $\det(\mathbf{A}) = 0$ iff $\mathbf{A}$ is singular (non-invertible). $\det(\mathbf{A}) = \prod_i \lambda_i$ (product of eigenvalues).
+  \item \textbf{行列式}：$\det(\mathbf{A})$ 衡量线性变换对体积的缩放倍数。$\det(\mathbf{A}) = 0$ 当且仅当 $\mathbf{A}$ 是奇异矩阵（不可逆）。$\det(\mathbf{A}) = \prod_i \lambda_i$（特征值之积）。
+\end{itemize}
+
+% \paragraph{Linear systems and least squares.}
+\paragraph{线性方程组与最小二乘。}
+% A \textbf{linear system} $\mathbf{A}\mathbf{x} = \mathbf{b}$ has a unique solution when $\mathbf{A}$ is square and full rank: $\mathbf{x} = \mathbf{A}^{-1}\mathbf{b}$. When the system is overdetermined ($m > n$), the \textbf{least-squares solution} minimizes $\|\mathbf{A}\mathbf{x} - \mathbf{b}\|_2^2$:
+当 $\mathbf{A}$ 是满秩方阵时，\textbf{线性方程组} $\mathbf{A}\mathbf{x} = \mathbf{b}$ 有唯一解：$\mathbf{x} = \mathbf{A}^{-1}\mathbf{b}$。当方程组超定（$m > n$）时，\textbf{最小二乘解}使 $\|\mathbf{A}\mathbf{x} - \mathbf{b}\|_2^2$ 最小：
+\[
+\mathbf{x}^* = (\mathbf{A}^\top\mathbf{A})^{-1}\mathbf{A}^\top\mathbf{b}
+\]
+% This is the \textbf{normal equation}. Gradient descent on the squared loss converges to this solution for linear models.
+这就是\textbf{正规方程}。对于线性模型，在平方损失上做梯度下降会收敛到这个解。
+
+% \paragraph{Connection to attention.}
+\paragraph{与注意力的联系。}
+% The self-attention mechanism in transformers is fundamentally a sequence of linear algebra operations:
+Transformer 中的自注意力机制本质上是一串线性代数运算：
+\begin{enumerate}
+  % \item Project inputs: $\mathbf{Q} = \mathbf{X}\mathbf{W}_Q$, $\mathbf{K} = \mathbf{X}\mathbf{W}_K$, $\mathbf{V} = \mathbf{X}\mathbf{W}_V$ \quad (matrix multiplications)
+  \item 投影输入：$\mathbf{Q} = \mathbf{X}\mathbf{W}_Q$，$\mathbf{K} = \mathbf{X}\mathbf{W}_K$，$\mathbf{V} = \mathbf{X}\mathbf{W}_V$ \quad （矩阵乘法）
+  % \item Compute scores: $\mathbf{S} = \frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_k}}$ \quad (scaled dot products)
+  \item 计算分数：$\mathbf{S} = \frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_k}}$ \quad （缩放点积）
+  % \item Normalize: $\mathbf{P} = \mathrm{softmax}(\mathbf{S})$ \quad (row-wise softmax)
+  \item 归一化：$\mathbf{P} = \mathrm{softmax}(\mathbf{S})$ \quad （按行 softmax）
+  % \item Aggregate: $\mathbf{O} = \mathbf{P}\mathbf{V}$ \quad (weighted sum of value vectors)
+  \item 聚合：$\mathbf{O} = \mathbf{P}\mathbf{V}$ \quad （值向量的加权和）
+\end{enumerate}
+% Every step is a linear algebra operation. Understanding matrix shapes and the role of each projection matrix is essential for reasoning about attention head behavior, memory cost, and the effect of architectural choices like GQA (grouped-query attention).
+每一步都是线性代数运算。要分析注意力头的行为、显存开销，以及 GQA（分组查询注意力）等架构选择的影响，必须理解矩阵的形状和每个投影矩阵的作用。
+
+%% ---------------------------------------------------------------
+% \section{Calculus and Automatic Differentiation}
+\section{微积分与自动微分}
+\label{app:calculus}
+
+% \emph{Used in: Chapters 1--3 (backpropagation), Chapters 4--12 (policy gradients, loss functions).}
+\emph{用于：第 1--3 章（反向传播）、第 4--12 章（策略梯度、损失函数）。}
+
+% \emph{Chapter~1, Optimization Theory covers gradient descent, SGD, vanishing/exploding gradients, mixed-precision training, and gradient clipping in full, with figures and code. This section covers the two topics not treated there.}
+\emph{第~1~章的“优化理论”一节已配合图示和代码完整介绍了梯度下降、SGD、梯度消失/爆炸、混合精度训练和梯度裁剪。本节只讨论那里没有涉及的两个主题。}
+
+% \paragraph{Derivatives, gradients, chain rule, and autograd.}
+\paragraph{导数、梯度、链式法则与自动求导。}
+% The gradient $\nabla_{\mathbf{x}} f \in \mathbb{R}^n$ is the vector of partial derivatives; it points in the direction of steepest ascent. Backpropagation is repeated application of the chain rule through a computation graph; \texttt{loss.backward()} computes all $\partial\mathcal{L}/\partial\theta_i$ in one reverse pass. \emph{See Chapter~1, Gradient Descent and Adam.}
+梯度 $\nabla_{\mathbf{x}} f \in \mathbb{R}^n$ 是由偏导数组成的向量，指向函数上升最快的方向。反向传播就是沿计算图反复应用链式法则；\texttt{loss.backward()} 只需一次反向遍历，就能算出所有 $\partial\mathcal{L}/\partial\theta_i$。\emph{参见第~1~章“梯度下降与 Adam”。}
+
+% \paragraph{Log-space arithmetic and numerical stability.}
+\paragraph{对数空间运算与数值稳定性。}
+% Probabilities of long sequences are products of many small numbers that underflow to zero in floating point. The fix is to work in \textbf{log-space}:
+长序列的概率是许多小数的乘积，在浮点数中会下溢为零。解决办法是在\textbf{对数空间}中计算：
+\[
+\log p(\mathbf{x}) = \sum_t \log p(x_t \mid x_{<t})
+\]
+% This is why policy gradient objectives use $\log \pi_\theta(a_t \mid s_t)$ rather than $\pi_\theta(a_t \mid s_t)$ directly. The \textbf{log-sum-exp} trick computes $\log\sum_i e^{z_i}$ stably by subtracting the maximum:
+这就是策略梯度目标使用 $\log \pi_\theta(a_t \mid s_t)$ 而不直接使用 $\pi_\theta(a_t \mid s_t)$ 的原因。\textbf{log-sum-exp} 技巧通过减去最大值来稳定地计算 $\log\sum_i e^{z_i}$：
+\[
+\log \sum_i e^{z_i} = c + \log \sum_i e^{z_i - c}, \quad c = \max_i z_i
+\]
+% This is used inside every softmax computation to prevent overflow.
+每次 softmax 计算内部都会用这个技巧来防止上溢。
+
+% \paragraph{Hessian and second-order methods.}
+\paragraph{海森矩阵与二阶方法。}
+% The \textbf{Hessian} $\mathbf{H} \in \mathbb{R}^{n \times n}$ has entries $H_{ij} = \frac{\partial^2 \mathcal{L}}{\partial \theta_i \partial \theta_j}$. It describes the curvature of the loss landscape: large eigenvalues indicate sharp curvature (sensitive to learning rate); small eigenvalues indicate flat regions. Full second-order optimization requires computing $\mathbf{H}^{-1}$, which is infeasible for billion-parameter models. Practical approximations include diagonal Hessian estimates (Adafactor) and Kronecker-factored curvature (K-FAC).
+\textbf{海森矩阵} $\mathbf{H} \in \mathbb{R}^{n \times n}$ 的元素为 $H_{ij} = \frac{\partial^2 \mathcal{L}}{\partial \theta_i \partial \theta_j}$，它描述损失曲面的曲率：特征值大表示曲率陡峭（对学习率敏感），特征值小表示区域平坦。完整的二阶优化需要计算 $\mathbf{H}^{-1}$，这对十亿参数级的模型不可行。实用的近似方法包括对角海森估计（Adafactor）和 Kronecker 因子分解曲率（K-FAC）。
+
+%% ---------------------------------------------------------------
+
+% \section{Probability and Statistics}
+\section{概率与统计}
+\label{app:probability}
+
+% \emph{Used in: Chapters 3--12 (loss functions, sampling, reward modeling), Chapter 13 (reasoning under uncertainty), Chapters 15--28 (agent decision-making).}
+\emph{用于：第 3--12 章（损失函数、采样、奖励建模），第 13 章（不确定性下的推理），第 15--28 章（Agent 决策）。}
+
+% \paragraph{Probability distributions.}
+\paragraph{概率分布。}
+% A \textbf{probability distribution} $p(x)$ assigns non-negative weights to outcomes summing to 1. The three distributions most relevant to this book:
+\textbf{概率分布} $p(x)$ 为各个结果赋予非负权重，且权重之和为 1。与本书关系最密切的三种分布如下：
+\begin{itemize}
+  % \item \textbf{Categorical}: $p(x = k) = \pi_k$, $\sum_k \pi_k = 1$. The output of every language model is a categorical distribution over the vocabulary at each step.
+  \item \textbf{类别分布}（Categorical）：$p(x = k) = \pi_k$，$\sum_k \pi_k = 1$。任何语言模型在每一步的输出都是词表上的一个类别分布。
+  % \item \textbf{Gaussian} (Normal): $p(x) = \frac{1}{\sigma\sqrt{2\pi}}\exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)$. Appears in reward model noise assumptions and continuous action spaces.
+  \item \textbf{高斯分布}（正态分布）：$p(x) = \frac{1}{\sigma\sqrt{2\pi}}\exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)$。出现在奖励模型的噪声假设和连续动作空间中。
+  % \item \textbf{Bernoulli}: $p(x=1) = p$, $p(x=0) = 1-p$. Binary outcomes; used in preference modeling (preferred vs.\ rejected).
+  \item \textbf{伯努利分布}（Bernoulli）：$p(x=1) = p$，$p(x=0) = 1-p$。描述二元结果，用于偏好建模（被偏好与被拒绝）。
+\end{itemize}
+
+% \paragraph{Expectation and variance.}
+\paragraph{期望与方差。}
+\[
+\mathbb{E}[X] = \sum_x x\, p(x), \qquad \mathrm{Var}(X) = \mathbb{E}[(X - \mathbb{E}[X])^2]
+\]
+% Policy gradient methods maximize $\mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)]$. Variance reduction via baselines and advantage estimation is a central concern because high-variance gradient estimates slow convergence.
+策略梯度方法最大化 $\mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)]$。高方差的梯度估计会拖慢收敛，因此借助基线和优势估计来降低方差是核心问题。
+
+% \paragraph{Conditional probability and Bayes' theorem.}
+\paragraph{条件概率与贝叶斯定理。}
+% $p(A \mid B) = p(A \cap B)/p(B)$. \textbf{Bayes' theorem}: $p(\theta \mid \mathcal{D}) = p(\mathcal{D} \mid \theta)\,p(\theta) / p(\mathcal{D})$, relating posterior, likelihood, and prior. Used in Bayesian confidence tracking for cognitive escalation (Chapter~19) and in the derivation of DPO from the Bradley--Terry preference model (Chapter~6).
+$p(A \mid B) = p(A \cap B)/p(B)$。\textbf{贝叶斯定理}：$p(\theta \mid \mathcal{D}) = p(\mathcal{D} \mid \theta)\,p(\theta) / p(\mathcal{D})$，它把后验、似然和先验联系起来。认知升级中的贝叶斯置信度跟踪（第~19~章）以及从 Bradley--Terry 偏好模型推导 DPO（第~6~章）都用到了它。
+
+% \paragraph{Log-likelihood and maximum likelihood estimation.}
+\paragraph{对数似然与极大似然估计。}
+% The \textbf{log-likelihood} of parameters $\theta$ given data $\{x_1,\ldots,x_N\}$:
+给定数据 $\{x_1,\ldots,x_N\}$，参数 $\theta$ 的\textbf{对数似然}为：
+\[
+\log \mathcal{L}(\theta) = \sum_i \log p_\theta(x_i)
+\]
+% \textbf{MLE} finds $\theta^* = \arg\max_\theta \log\mathcal{L}(\theta)$. Pre-training on next-token prediction is MLE: $\theta^* = \arg\max_\theta \sum_t \log p_\theta(x_t \mid x_{<t})$.
+\textbf{极大似然估计}（MLE）求解 $\theta^* = \arg\max_\theta \log\mathcal{L}(\theta)$。基于下一个 token 预测的预训练就是 MLE：$\theta^* = \arg\max_\theta \sum_t \log p_\theta(x_t \mid x_{<t})$。
+
+% \paragraph{KL divergence.}
+\paragraph{KL 散度。}
+\begin{equation}
+D_{\mathrm{KL}}(p \| q) = \mathbb{E}_{x \sim p}\!\left[\log \frac{p(x)}{q(x)}\right] \geq 0
+\end{equation}
+% $D_{\mathrm{KL}} = 0$ iff $p = q$; not symmetric. The central regularizer in RLHF: PPO penalizes $D_{\mathrm{KL}}(\pi_\theta \| \pi_{\mathrm{ref}})$ to prevent policy drift (Chapter~5); DPO is derived by solving the KL-constrained reward maximization in closed form (Chapter~6).
+$D_{\mathrm{KL}} = 0$ 当且仅当 $p = q$；KL 散度不对称。它是 RLHF 中的核心正则项：PPO 惩罚 $D_{\mathrm{KL}}(\pi_\theta \| \pi_{\mathrm{ref}})$，以防策略漂移（第~5~章）；DPO 则是对 KL 约束下的奖励最大化问题求闭式解推导出来的（第~6~章）。
+
+% \paragraph{Cross-entropy loss.}
+\paragraph{交叉熵损失。}
+% $H(p, q) = -\sum_x p(x)\log q(x) = H(p) + D_{\mathrm{KL}}(p\|q)$. For one-hot $p$, this reduces to $-\log q(x^*)$. Minimizing cross-entropy is equivalent to maximizing log-likelihood and to minimizing KL divergence from the data distribution.
+$H(p, q) = -\sum_x p(x)\log q(x) = H(p) + D_{\mathrm{KL}}(p\|q)$。当 $p$ 为 one-hot 分布时，它退化为 $-\log q(x^*)$。最小化交叉熵等价于最大化对数似然，也等价于最小化与数据分布之间的 KL 散度。
+
+% \paragraph{Softmax and temperature.}
+\paragraph{Softmax 与温度。}
+% $\mathrm{softmax}(\mathbf{z})_i = e^{z_i}/\sum_j e^{z_j}$; temperature scaling uses $\mathbf{z}/T$. \emph{Full treatment with all sampling strategies (top-$k$, top-$p$, min-$p$, contrastive decoding) in Chapter~1, Text Generation.}
+$\mathrm{softmax}(\mathbf{z})_i = e^{z_i}/\sum_j e^{z_j}$；温度缩放使用 $\mathbf{z}/T$。\emph{包含全部采样策略（top-$k$、top-$p$、min-$p$、对比解码）的完整讨论见第~1~章“文本生成”一节。}
+
+% \paragraph{Importance sampling and Monte Carlo estimation.}
+\paragraph{重要性采样与蒙特卡洛估计。}
+% $\mathbb{E}_{x\sim p}[f(x)] = \mathbb{E}_{x\sim q}[(p(x)/q(x))f(x)]$; the ratio $p/q$ is the importance weight. In PPO, $r_t(\theta) = \pi_\theta/\pi_{\theta_{\mathrm{old}}}$ is clipped to $[1-\epsilon,1+\epsilon]$. Monte Carlo estimation averages $f$ over $N$ samples; variance decreases as $O(1/N)$, motivating multiple rollouts per prompt (GRPO). \emph{Full PPO derivation in Chapter~5; GRPO in Chapter~6.}
+$\mathbb{E}_{x\sim p}[f(x)] = \mathbb{E}_{x\sim q}[(p(x)/q(x))f(x)]$；比值 $p/q$ 即重要性权重。在 PPO 中，$r_t(\theta) = \pi_\theta/\pi_{\theta_{\mathrm{old}}}$ 被裁剪到 $[1-\epsilon,1+\epsilon]$。蒙特卡洛估计对 $N$ 个样本上的 $f$ 取平均，方差按 $O(1/N)$ 下降，这正是每个提示采样多条 rollout（GRPO）的动机。\emph{PPO 的完整推导见第~5~章；GRPO 见第~6~章。}
+
+%% ---------------------------------------------------------------
+% \section{Information Theory}
+\section{信息论}
+\label{app:information-theory}
+
+% \emph{Used in: Chapters 4--12 (entropy regularization), Chapter 14 (evaluation metrics).}
+\emph{用于：第 4--12 章（熵正则化），第 14 章（评估指标）。}
+
+% \paragraph{Entropy.}
+\paragraph{熵。}
+% The \textbf{Shannon entropy} of a distribution $p$ measures its uncertainty:
+分布 $p$ 的\textbf{香农熵}衡量其不确定性：
+\begin{equation}
+H(p) = -\sum_x p(x) \log p(x) \geq 0
+\end{equation}
+% $H = 0$ for a deterministic distribution; $H = \log V$ for a uniform distribution over $V$ outcomes. \textbf{Entropy regularization} in RL adds $\alpha H(\pi_\theta)$ to the reward, preventing premature collapse to a single action (Chapter~5).
+确定性分布的 $H = 0$；$V$ 个结果上的均匀分布有 $H = \log V$。强化学习中的\textbf{熵正则化}把 $\alpha H(\pi_\theta)$ 加到奖励上，防止策略过早坍缩到单一动作（第~5~章）。
+
+% \paragraph{KL--cross-entropy relationship.}
+\paragraph{KL 散度与交叉熵的关系。}
+% The three quantities are linked by:
+这三个量之间的关系为：
+\[
+H(p, q) = H(p) + D_{\mathrm{KL}}(p \| q)
+\]
+% Since $H(p)$ is fixed (depends only on the data), minimizing cross-entropy is equivalent to minimizing KL divergence. This identity connects the pre-training objective (cross-entropy minimization) to the RLHF objective (KL-constrained reward maximization).
+由于 $H(p)$ 固定不变（只取决于数据），最小化交叉熵等价于最小化 KL 散度。这个恒等式把预训练目标（最小化交叉熵）与 RLHF 目标（KL 约束下的奖励最大化）联系了起来。
+
+% \paragraph{Perplexity.}
+\paragraph{困惑度。}
+% $\mathrm{PPL} = \exp\!\left(-\frac{1}{N}\sum_t \log p(x_t \mid x_{<t})\right)$: exponentiated average negative log-likelihood per token. Lower is better. \emph{Full discussion including cross-tokenizer comparisons and use as a sanity check in Chapter~14, Perplexity.}
+$\mathrm{PPL} = \exp\!\left(-\frac{1}{N}\sum_t \log p(x_t \mid x_{<t})\right)$：即每个 token 平均负对数似然的指数。越低越好。\emph{完整讨论（包括跨分词器比较以及用作合理性检查）见第~14~章“困惑度”一节。}
+
+%% ---------------------------------------------------------------
+\newpage
+% \section{Key Notation Summary}
+\section{主要符号汇总}
+\label{app:notation}
+
+\begin{table}[ht!]
+\centering
+% \caption{Notation used throughout the book.}
+\caption{全书使用的符号。}
+\label{tab:notation}
+\begin{tabular}{@{}lp{9cm}@{}}
+\toprule
+% \textbf{Symbol} & \textbf{Meaning} \\
+\textbf{符号} & \textbf{含义} \\
+\midrule
+% $\theta$ & Model parameters (vector of all weights and biases) \\
+$\theta$ & 模型参数（由全部权重和偏置组成的向量） \\
+% $\pi_\theta$ & Policy (language model) parameterized by $\theta$ \\
+$\pi_\theta$ & 以 $\theta$ 为参数的策略（语言模型） \\
+% $\pi_{\mathrm{ref}}$ & Reference policy (frozen pre-trained model used as KL anchor) \\
+$\pi_{\mathrm{ref}}$ & 参考策略（冻结的预训练模型，用作 KL 锚点） \\
+% $\mathcal{L}(\theta)$ & Loss function \\
+$\mathcal{L}(\theta)$ & 损失函数 \\
+% $\nabla_\theta \mathcal{L}$ & Gradient of loss with respect to $\theta$ \\
+$\nabla_\theta \mathcal{L}$ & 损失关于 $\theta$ 的梯度 \\
+% $\eta$ & Learning rate \\
+$\eta$ & 学习率 \\
+% $\lambda$ & Weight decay coefficient or GAE parameter (context-dependent) \\
+$\lambda$ & 权重衰减系数或 GAE 参数（视上下文而定） \\
+% $\gamma$ & Discount factor \\
+$\gamma$ & 折扣因子 \\
+% $\epsilon$ & PPO clipping range or small numerical constant (context-dependent) \\
+$\epsilon$ & PPO 裁剪范围或数值稳定用的小常数（视上下文而定） \\
+% $\mathbb{E}[\cdot]$ & Expectation \\
+$\mathbb{E}[\cdot]$ & 期望 \\
+% $\mathrm{Var}[\cdot]$ & Variance \\
+$\mathrm{Var}[\cdot]$ & 方差 \\
+% $D_{\mathrm{KL}}(p \| q)$ & KL divergence from reference $q$ to distribution $p$ \\
+$D_{\mathrm{KL}}(p \| q)$ & 从参考分布 $q$ 到分布 $p$ 的 KL 散度 \\
+% $H(p)$ & Shannon entropy of distribution $p$ \\
+$H(p)$ & 分布 $p$ 的香农熵 \\
+% $H(p, q)$ & Cross-entropy of $q$ relative to $p$ \\
+$H(p, q)$ & $q$ 相对于 $p$ 的交叉熵 \\
+% $\mathbf{x}, \mathbf{W}$ & Vectors and matrices (bold lowercase / bold uppercase) \\
+$\mathbf{x}, \mathbf{W}$ & 向量与矩阵（粗体小写 / 粗体大写） \\
+% $x_i$ & $i$-th element of vector $\mathbf{x}$ \\
+$x_i$ & 向量 $\mathbf{x}$ 的第 $i$ 个元素 \\
+% $\|\mathbf{x}\|_2$ & $\ell_2$ (Euclidean) norm of $\mathbf{x}$ \\
+$\|\mathbf{x}\|_2$ & $\mathbf{x}$ 的 $\ell_2$（欧几里得）范数 \\
+% $\hat{y}$ & Predicted / estimated value of $y$ \\
+$\hat{y}$ & $y$ 的预测值 / 估计值 \\
+% $\tau$ & Trajectory $(s_0, a_0, r_0, s_1, \ldots)$ \\
+$\tau$ & 轨迹 $(s_0, a_0, r_0, s_1, \ldots)$ \\
+% $G_t$ & Discounted return from time step $t$ \\
+$G_t$ & 从时间步 $t$ 起的折扣回报 \\
+% $V^\pi(s)$ & State-value function under policy $\pi$ \\
+$V^\pi(s)$ & 策略 $\pi$ 下的状态价值函数 \\
+% $Q^\pi(s,a)$ & Action-value function under policy $\pi$ \\
+$Q^\pi(s,a)$ & 策略 $\pi$ 下的动作价值函数 \\
+% $A^\pi(s,a)$ & Advantage function \\
+$A^\pi(s,a)$ & 优势函数 \\
+% $r_t(\theta)$ & Probability ratio $\pi_\theta(a_t|s_t) / \pi_{\theta_{\mathrm{old}}}(a_t|s_t)$ \\
+$r_t(\theta)$ & 概率比 $\pi_\theta(a_t|s_t) / \pi_{\theta_{\mathrm{old}}}(a_t|s_t)$ \\
+% $T$ & Temperature (softmax scaling) or sequence length (context-dependent) \\
+$T$ & 温度（softmax 缩放）或序列长度（视上下文而定） \\
+% $V$ & Vocabulary size \\
+$V$ & 词表大小 \\
+% $d_{\mathrm{model}}$ & Model hidden dimension \\
+$d_{\mathrm{model}}$ & 模型隐藏维度 \\
+% $d_k$ & Key/query dimension per attention head \\
+$d_k$ & 每个注意力头的键/查询维度 \\
+% $n_{\mathrm{heads}}$ & Number of attention heads \\
+$n_{\mathrm{heads}}$ & 注意力头数 \\
+% $L$ & Number of transformer layers \\
+$L$ & Transformer 层数 \\
+% $B$ & Batch size \\
+$B$ & 批大小 \\
+% $\beta_1, \beta_2$ & Adam momentum coefficients \\
+$\beta_1, \beta_2$ & Adam 动量系数 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -3,8 +3,43 @@
 \chapter{LLM 架构与优化方法}
 \label{llm-architecture-and-optimization-methods}
 
-% This section covers the foundational architecture of large language models and the key optimization techniques that make training and inference efficient. Topics are ordered as a curriculum: we begin with the transformer itself, then cover how to train it efficiently, how to adapt it cheaply, how to compress it, how to scale it, and how to accelerate its inference.
-本部分覆盖大语言模型的基础架构，以及让训练和推理高效化的关键优化技术。内容按课程顺序组织：先介绍 Transformer 本身，然后讨论如何高效训练、如何低成本适配、如何压缩、如何扩展规模，以及如何加速推理。
+% This chapter covers the foundational architecture of large language models and the key optimization techniques that make training and inference efficient. Topics are ordered as a curriculum: we begin with the transformer itself, then cover how to train it efficiently, how to adapt it cheaply, how to compress it, how to scale it, and how to accelerate its inference.
+本章覆盖大语言模型的基础架构，以及让训练和推理高效化的关键优化技术。内容按课程顺序组织：先介绍 Transformer 本身，然后讨论如何高效训练、如何低成本适配、如何压缩、如何扩展规模，以及如何加速推理。
+
+\begin{keybox}[GAS 关联——LLM 架构与优化方法]
+% The Guardian Angel System relies on language models at every layer of its agent stack, and the architectural choices made in the following chapter directly determine which model fits which role.
+守护天使系统（Guardian Angel System, GAS）的 Agent 栈每一层都依赖语言模型，本章接下来讨论的架构选择，直接决定了哪种模型适合哪个角色。
+
+% \textbf{Tokenisation (\hyperref[sec:tokenization]{\S~Tokenisation}).}
+\textbf{分词（\hyperref[sec:tokenization]{\S~分词}）。}
+% The Monitor agent processes continuous glucose readings encoded as structured text tokens (e.g.\ \texttt{[CGM: 142 mg/dL, trend: rising, delta: +8]}). Choosing a tokeniser that treats numeric values as single tokens rather than splitting digits is critical for accurate trend reasoning. The GAS uses the Llama-3 tokeniser via Ollama, which handles decimal numbers well.
+Monitor Agent 处理的连续血糖读数被编码为结构化的文本 Token（例如 \texttt{[CGM: 142 mg/dL, trend: rising, delta: +8]}）。要准确推理趋势，关键在于选用把数值当作单个 Token、而不是把数字逐位拆开的分词器。GAS 通过 Ollama 使用 Llama-3 分词器，它能很好地处理十进制数。
+
+% \textbf{Transformer architecture (\hyperref[the-transformer-architecture]{\S~The Transformer Architecture}).}
+\textbf{Transformer 架构（\hyperref[the-transformer-architecture]{\S~Transformer 架构}）。}
+% The Advisor agent's multi-head attention mechanism allows it to attend simultaneously to the patient's current glucose reading, the retrieved clinical guideline, and the meal log---three distinct information sources in a single forward pass. Understanding how attention heads specialise (some track recency, others track magnitude) helps you interpret why the Advisor sometimes ignores a guideline that is technically relevant but contextually distant.
+借助多头注意力机制，Advisor Agent 能在一次前向传播中同时关注三个不同的信息源：患者当前的血糖读数、检索到的临床指南和饮食记录。了解注意力头如何分工（有的跟踪新近程度，有的跟踪数值大小），有助于解释 Advisor 为什么有时会忽略一条技术上相关、但在上下文中相距较远的指南。
+
+% \textbf{LoRA fine-tuning (\hyperref[lora-and-parameter-efficient-fine-tuning]{\S~LoRA and Parameter-Efficient Fine-Tuning}).}
+\textbf{LoRA 微调（\hyperref[lora-and-parameter-efficient-fine-tuning]{\S~LoRA 与参数高效微调}）。}
+% The GAS prototype runs on a shared \texttt{llama3.2:3b} base model via Ollama without per-agent fine-tuning. The chapter notebooks in \texttt{part2\_rl\_methods/ch04\_rl\_for\_lms/notebook.ipynb} demonstrate how LoRA adapters (rank $r=16$) can be applied to specialise a base model for clinical tasks---the same technique that would be used to fine-tune the GAS agents in a production deployment.
+GAS 原型通过 Ollama 运行一个共享的 \texttt{llama3.2:3b} 基座模型，没有为每个 Agent 单独微调。\texttt{part2\_rl\_methods/ch04\_rl\_for\_lms/notebook.ipynb} 中的章节 notebook 演示了如何用 LoRA 适配器（秩 $r=16$）让基座模型专门适应临床任务；在生产部署中微调 GAS 各 Agent，用的也是同一技术。
+
+% \textbf{Model compression (\hyperref[model-compression-methods]{\S~Model Compression Methods}).}
+\textbf{模型压缩（\hyperref[model-compression-methods]{\S~模型压缩方法}）。}
+% The GAS uses 4-bit GGUF quantisation (Q4\_K\_M) via Ollama so that all agents can run on a single consumer GPU. The \texttt{GASLLMClient} in \texttt{capstone\_gas/gas\_system.py} auto-detects the available backend (OpenAI $\to$ Anthropic $\to$ Ollama $\to$ Mock) and falls back gracefully, making the system runnable even without a GPU.
+GAS 通过 Ollama 使用 4 位 GGUF 量化（Q4\_K\_M），让所有 Agent 都能在一块消费级 GPU 上运行。\texttt{capstone\_gas/gas\_system.py} 中的 \texttt{GASLLMClient} 会自动检测可用的后端（OpenAI $\to$ Anthropic $\to$ Ollama $\to$ Mock）并平滑回退，因此即使没有 GPU，系统也能运行。
+
+% \textbf{Prompt engineering (\hyperref[sec:prompt-engineering]{\S~Prompt Engineering}).}
+\textbf{提示工程（\hyperref[sec:prompt-engineering]{\S~Prompt 工程}）。}
+% Each agent node in \texttt{capstone\_gas/gas\_system.py} uses a structured system prompt that defines the agent's role, output format (plain text with structured sections), and escalation criteria. The prompt engineering patterns in this section---role assignment, output constraints, chain-of-thought elicitation---are directly applied in \texttt{monitor\_node()}, \texttt{advisor\_node()}, \texttt{safety\_node()}, and \texttt{caregiver\_node()}.
+\texttt{capstone\_gas/gas\_system.py} 中的每个 Agent 节点都使用结构化的系统提示，规定该 Agent 的角色、输出格式（分节组织的纯文本）和升级（上报）标准。该节介绍的提示工程模式——角色设定、输出约束、引导思维链——都直接用在了 \texttt{monitor\_node()}、\texttt{advisor\_node()}、\texttt{safety\_node()} 和 \texttt{caregiver\_node()} 中。
+
+% \textbf{Safety (\hyperref[sec:safety]{\S~LLM Safety and Responsible AI}).}
+\textbf{安全（\hyperref[sec:safety]{\S~LLM 安全与负责任 AI}）。}
+% The Safety Critic (\texttt{safety\_node()} in \texttt{capstone\_gas/gas\_system.py}) implements a rule-based constitutional check: it scores the Advisor's output on a 0.0--1.0 scale and rejects recommendations that suggest dangerous insulin doses or dismiss critical glucose readings. A score $\geq 0.7$ is required for approval; the system retries up to 2 times before escalating.
+安全评审（Safety Critic，即 \texttt{capstone\_gas/gas\_system.py} 中的 \texttt{safety\_node()}）实现了基于规则的宪法式检查：它按 0.0--1.0 的分值为 Advisor 的输出打分，否决那些建议危险胰岛素剂量或无视危急血糖读数的建议。得分须 $\geq 0.7$ 才能通过；系统最多重试 2 次，仍不通过则升级上报。
+\end{keybox}
 
 \section{LLM 工作原理：直觉概览}
 \label{how-llms-work-an-intuitive-overview}
@@ -1307,6 +1342,11 @@ Reward Head & $\mathbb{R}^1$ & 成对排序 & 奖励模型训练 & 给回复质�
 为预训练 LM 添加价值头时，应将其初始化为接近零的小随机权重。若初始化值过大，初始价值估计会严重偏离，导致优势值过大、PPO 更新不稳定。常见做法：将最后一层线性层用 $\mathcal{N}(0, 1/\sqrt{d})$ 初始化，或直接置零。
 \end{warningbox}
 
+\begin{intuitionbox}[权重共享：LM 头 = embedding 矩阵的转置]
+% Most modern LLMs \emph{tie} the LM head weights with the input embedding matrix: \texttt{lm\_head.weight = model.embed\_tokens.weight}. This means the LM head is \emph{not} a separately learned layer---it reuses the embedding table. Benefits: fewer parameters ($|\mathcal{V}| \times d$ saved), better generalization, and the geometric structure of the embedding space directly determines token probabilities. You can verify this in HuggingFace: \texttt{model.lm\_head.weight is model.model.embed\_tokens.weight} returns \texttt{True} for most models.
+大多数现代 LLM 会将 LM 头的权重与输入 embedding 矩阵\emph{共享（tie）}：\texttt{lm\_head.weight = model.embed\_tokens.weight}。这意味着 LM 头\emph{并非}独立学习的一层——它直接复用了 embedding 表。好处包括：参数更少（节省 $|\mathcal{V}| \times d$）、泛化更好，并且 embedding 空间的几何结构直接决定了 token 概率。你可以在 HuggingFace 中验证这一点：对大多数模型而言，\texttt{model.lm\_head.weight is model.model.embed\_tokens.weight} 会返回 \texttt{True}。
+\end{intuitionbox}
+
 \newpage
 \subsection{HuggingFace 实现}
 \label{huggingface-implementation}
@@ -1381,11 +1421,6 @@ reward_model = AutoModelForSequenceClassification.from_pretrained(
 inputs = tokenizer("Good response here", return_tensors="pt")
 reward_score = reward_model(**inputs).logits  # 形状：(batch, 1)
 \end{lstlisting}
-
-\begin{intuitionbox}[权重共享：LM 头 = embedding 矩阵的转置]
-% Most modern LLMs \emph{tie} the LM head weights with the input embedding matrix: \texttt{lm\_head.weight = model.embed\_tokens.weight}. This means the LM head is \emph{not} a separately learned layer---it reuses the embedding table. Benefits: fewer parameters ($|\mathcal{V}| \times d$ saved), better generalization, and the geometric structure of the embedding space directly determines token probabilities. You can verify this in HuggingFace: \texttt{model.lm\_head.weight is model.model.embed\_tokens.weight} returns \texttt{True} for most models.
-大多数现代 LLM 会将 LM 头的权重与输入 embedding 矩阵\emph{共享（tie）}：\texttt{lm\_head.weight = model.embed\_tokens.weight}。这意味着 LM 头\emph{并非}独立学习的一层——它直接复用了 embedding 表。好处包括：参数更少（节省 $|\mathcal{V}| \times d$）、泛化更好，并且 embedding 空间的几何结构直接决定了 token 概率。你可以在 HuggingFace 中验证这一点：对大多数模型而言，\texttt{model.lm\_head.weight is model.model.embed\_tokens.weight} 会返回 \texttt{True}。
-\end{intuitionbox}
 
 \newpage
 \section{LLM 训练的优化理论}
@@ -4119,29 +4154,6 @@ Distilled 8B & 16 GB & 10$\times$ & 80--85\% & 移动、边缘 \\
 \textbf{加速比}：若接受率为 $\alpha$，每步期望 token 数 $= \frac{1 - \alpha^{k+1}}{1 - \alpha}$。在 $\alpha=0.8$、$k=5$ 时：每步期望 3.4 个 token，相较标准解码的 1 个。
 \end{keybox}
 
-% \subsection{Methods Comparison}
-\subsection{方法对比}
-\label{methods-comparison}
-
-\begin{table}[ht!]
-\centering\small
-% \caption{Speculative decoding methods supported by modern inference engines.}
-\caption{现代推理引擎支持的投机解码方法。}
-\noindent\begin{tabularx}{\linewidth}{@{}l l l Z{1}@{}}
-\toprule
-\textbf{方法} & \textbf{草稿来源} & \textbf{加速比} & \textbf{核心思想} \\
-\midrule
-\textbf{标准方案}~\cite{leviathan2023fast} & 小模型（1--7B） & 2--3$\times$ & 独立的草稿模型生成候选。简单但需要同时加载 2 个模型。 \\
-\textbf{Medusa}~\cite{cai2024medusa} & 并行 LM 头 & 2--3$\times$ & 在目标模型上增加 $k$ 个额外的预测头。每个分别预测 $+1, +2, \ldots, +k$ 位置的 token。 \\
-\textbf{Eagle}~\cite{li2024eagle} & 特征层级 & 2.5--3.5$\times$ & 轻量解码器根据目标模型的隐藏状态生成草稿 token。接受率高于 Medusa。 \\
-\textbf{Eagle-2}~\cite{li2024eagle} & 上下文感知 & 3--4$\times$ & 基于置信度扩展的动态草稿树。当前最先进的接受率。 \\
-\textbf{N-gram Lookup} & N-gram 缓存 & 1.5--2$\times$ & 将 Prompt 的 n-gram 与已生成文本进行匹配。零成本；对重复输出极佳。 \\
-\textbf{Lookahead}~\cite{fu2024lookahead} & Jacobi 迭代 & 2--2.5$\times$ & 并行 Jacobi 解码配合 n-gram 验证。无需草稿模型；使用目标模型自身。 \\
-\textbf{多 token 预测}~\cite{gloeckle2024multi} & 修改架构 & 2--3$\times$ & 训练模型原生地在每步预测多个 token（Meta 在 Llama 中的方案）。 \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
 % \subsection{Medusa: Multi-Head Speculative Decoding}
 \subsection{Medusa 多头推测解码}
 \label{medusa-multi-head-speculative-decoding}
@@ -4213,6 +4225,29 @@ Medusa 的各个头在不同位置独立预测——它们无法以自己先前�
 % \textbf{Best for}: Code generation (repetitive patterns), structured outputs (JSON/XML), and prompts with repeated elements. \textbf{Cost}: Essentially zero.
 \textbf{最佳场景}：代码生成（重复模式）、结构化输出（JSON/XML），以及带有重复元素的 Prompt。\textbf{成本}：基本为零。
 \end{keybox}
+
+% \subsection{Methods Comparison}
+\subsection{方法对比}
+\label{methods-comparison}
+
+\begin{table}[ht!]
+\centering\small
+% \caption{Speculative decoding methods supported by modern inference engines.}
+\caption{现代推理引擎支持的投机解码方法。}
+\noindent\begin{tabularx}{\linewidth}{@{}l l l Z{1}@{}}
+\toprule
+\textbf{方法} & \textbf{草稿来源} & \textbf{加速比} & \textbf{核心思想} \\
+\midrule
+\textbf{标准方案}~\cite{leviathan2023fast} & 小模型（1--7B） & 2--3$\times$ & 独立的草稿模型生成候选。简单但需要同时加载 2 个模型。 \\
+\textbf{Medusa}~\cite{cai2024medusa} & 并行 LM 头 & 2--3$\times$ & 在目标模型上增加 $k$ 个额外的预测头。每个分别预测 $+1, +2, \ldots, +k$ 位置的 token。 \\
+\textbf{Eagle}~\cite{li2024eagle} & 特征层级 & 2.5--3.5$\times$ & 轻量解码器根据目标模型的隐藏状态生成草稿 token。接受率高于 Medusa。 \\
+\textbf{Eagle-2}~\cite{li2024eagle} & 上下文感知 & 3--4$\times$ & 基于置信度扩展的动态草稿树。当前最先进的接受率。 \\
+\textbf{N-gram Lookup} & N-gram 缓存 & 1.5--2$\times$ & 将 Prompt 的 n-gram 与已生成文本进行匹配。零成本；对重复输出极佳。 \\
+\textbf{Lookahead}~\cite{fu2024lookahead} & Jacobi 迭代 & 2--2.5$\times$ & 并行 Jacobi 解码配合 n-gram 验证。无需草稿模型；使用目标模型自身。 \\
+\textbf{多 token 预测}~\cite{gloeckle2024multi} & 修改架构 & 2--3$\times$ & 训练模型原生地在每步预测多个 token（Meta 在 Llama 中的方案）。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \newpage
 % \subsection{Integration with vLLM}
@@ -4438,8 +4473,8 @@ Chuang 等人~\cite{chuang2024dola} 观察到事实知识在 Transformer 较深�
 \label{evaluation}
 
 \begin{itemize}
-  % \item \textbf{Safety benchmarks}: ToxiGen, RealToxicityPrompts, BBQ (bias), CrowS-Pairs
-  \item \textbf{安全基准}：ToxiGen、RealToxicityPrompts、BBQ（偏见）、CrowS-Pairs
+  % \item \textbf{Safety benchmarks}: ToxiGen~\cite{hartvigsen2022toxigen} (implicit hate speech), RealToxicityPrompts~\cite{gehman2020realtoxicityprompts} (toxic degeneration), BBQ~\cite{parrish2022bbq} (question-answering bias), CrowS-Pairs~\cite{nangia2020crows} (social bias in masked LMs)
+  \item \textbf{安全基准}：ToxiGen~\cite{hartvigsen2022toxigen}（隐性仇恨言论）、RealToxicityPrompts~\cite{gehman2020realtoxicityprompts}（生成内容的毒性退化）、BBQ~\cite{parrish2022bbq}（问答中的偏见）、CrowS-Pairs~\cite{nangia2020crows}（掩码语言模型中的社会偏见）
   % \item \textbf{Jailbreak robustness}: GCG attacks~\cite{zou2023universal}, multi-turn jailbreaks, encoded prompts
   \item \textbf{越狱鲁棒性}：GCG 攻击~\cite{zou2023universal}、多轮越狱、编码型 Prompt
   % \item \textbf{Over-refusal rate}: Measure false-positive refusals on benign prompts (target $<$5\%)
@@ -4455,6 +4490,39 @@ Chuang 等人~\cite{chuang2024dola} 观察到事实知识在 Transformer 较深�
 
 \chapter{面向 LLM 的系统基础}
 \label{systems-foundations-for-llms}
+
+% Training and serving large language models is as much a systems engineering challenge as it is a machine learning one. A 70B-parameter model requires hundreds of gigabytes of memory, thousands of GPU-hours to train, and carefully orchestrated communication across dozens of accelerators. Getting any of this wrong --- a suboptimal parallelism strategy, a memory leak, a misconfigured collective operation --- can mean the difference between a training run that converges and one that crashes after days of compute. This chapter covers the hardware and software infrastructure that makes LLMs possible: GPU architecture and memory hierarchies, distributed training strategies (data, tensor, and pipeline parallelism), and high-throughput inference with vLLM. The goal is not just to understand how these systems work, but to develop the intuition needed to debug them when they don't.
+训练和部署大语言模型既是机器学习问题，也是系统工程难题。一个 70B 参数的模型需要数百 GB 的显存、数千 GPU 小时的训练，以及在数十个加速器之间精心编排的通信。其中任何一环出错——并行策略不够理想、内存泄漏、集合通信操作配置错误——都可能让一次本该收敛的训练在耗费数天算力后崩溃。本章介绍支撑 LLM 的硬件与软件基础设施：GPU 架构与内存层级、分布式训练策略（数据并行、张量并行和流水线并行），以及基于 vLLM 的高吞吐推理。目标不只是理解这些系统如何工作，还要培养在它们出问题时排查故障所需的直觉。
+
+\begin{keybox}[GAS 关联——面向 LLM 的系统基础]
+% The GAS is designed to run on a single developer machine, but every infrastructure decision it makes is a miniature version of the production systems described in the following chapter.
+GAS 被设计为在单台开发机上运行，但它的每一项基础设施决策，都是本章接下来介绍的生产系统的缩影。
+
+% \textbf{GPU memory management (\hyperref[gpu-architecture-from-silicon-to-llm-training]{\S~GPU Architecture}).}
+\textbf{GPU 显存管理（\hyperref[gpu-architecture-from-silicon-to-llm-training]{\S~GPU 架构}）。}
+% Running the GAS agents requires careful VRAM budgeting. The \texttt{GASLLMClient} in \texttt{capstone\_gas/gas\_system.py} uses Ollama's \texttt{num\_predict} parameter to enforce a maximum token limit per agent invocation. Understanding CUDA memory allocation, tensor layouts, and the cost of context switching between models is essential for tuning this configuration in a multi-patient deployment.
+运行 GAS 各 Agent 需要精打细算显存预算。\texttt{capstone\_gas/gas\_system.py} 中的 \texttt{GASLLMClient} 通过 Ollama 的 \texttt{num\_predict} 参数，限制每次调用 Agent 时生成的最大 Token 数。要在多患者部署中调好这项配置，必须理解 CUDA 内存分配、张量布局，以及在模型之间切换上下文的开销。
+
+% \textbf{Inference throughput (\hyperref[vllm-pagedattention-and-high-throughput-inference]{\S~vLLM -- PagedAttention}).}
+\textbf{推理吞吐（\hyperref[vllm-pagedattention-and-high-throughput-inference]{\S~vLLM——分页注意力}）。}
+% In a multi-patient deployment (e.g.\ a hospital ward with 50 patients), the GAS would use vLLM's PagedAttention to serve all agent models with continuous batching. The current prototype uses Ollama for local development; the \texttt{GASLLMClient} backend auto-detection makes it straightforward to swap in a vLLM endpoint by setting the \texttt{OPENAI\_API\_BASE} environment variable.
+在多患者部署中（例如有 50 名患者的医院病房），GAS 会借助 vLLM 的 PagedAttention，以连续批处理为所有 Agent 模型提供服务。当前原型在本地开发时使用 Ollama；由于 \texttt{GASLLMClient} 能自动检测后端，只需设置 \texttt{OPENAI\_API\_BASE} 环境变量，就能直接换用 vLLM 端点。
+
+% \textbf{Quantisation and serving (\hyperref[memory-optimization-techniques]{\S~Memory Optimization Techniques}).}
+\textbf{量化与服务部署（\hyperref[memory-optimization-techniques]{\S~显存优化技术}）。}
+% The local development setup uses Ollama with GGUF Q4\_K\_M quantisation of \texttt{llama3.2:3b}. This reduces the model footprint to $\sim$2 GB, making the full GAS runnable on a laptop. The trade-off---quantisation quality vs.\ serving speed---is directly observable by comparing Mock, Ollama, and OpenAI backends in \texttt{capstone\_gas/notebook\_capstone.ipynb}.
+本地开发环境使用 Ollama，并对 \texttt{llama3.2:3b} 做 GGUF Q4\_K\_M 量化。模型占用因此降到 $\sim$2 GB，完整的 GAS 在笔记本电脑上就能运行。量化质量与服务速度之间的权衡，可以在 \texttt{capstone\_gas/notebook\_capstone.ipynb} 中对比 Mock、Ollama 和 OpenAI 三种后端时直接观察到。
+
+% \textbf{Latency budget.}
+\textbf{延迟预算。}
+% The GAS has a hard latency requirement: the full pipeline (\texttt{monitor\_node} $\to$ \texttt{advisor\_node} $\to$ \texttt{safety\_node} $\to$ \texttt{caregiver\_node}) must complete within 10 seconds of a glucose anomaly being detected. The pipeline is assembled in \texttt{build\_gas\_graph()} in \texttt{capstone\_gas/gas\_system.py} using LangGraph's \texttt{StateGraph} API.
+GAS 有一项硬性延迟要求：从检测到血糖异常起，完整流水线（\texttt{monitor\_node} $\to$ \texttt{advisor\_node} $\to$ \texttt{safety\_node} $\to$ \texttt{caregiver\_node}）必须在 10 秒内跑完。这条流水线由 \texttt{capstone\_gas/gas\_system.py} 中的 \texttt{build\_gas\_graph()} 用 LangGraph 的 \texttt{StateGraph} API 组装而成。
+
+% \textbf{Fault tolerance.}
+\textbf{容错。}
+% The GAS implements graceful degradation: if the LLM backend is unavailable, \texttt{GASLLMClient} falls back to a rule-based mock response. The \texttt{NOTEBOOK\_TEST\_MODE=1} environment variable forces mock mode for CI-safe testing without any LLM dependency.
+GAS 实现了优雅降级：LLM 后端不可用时，\texttt{GASLLMClient} 会回退到基于规则的模拟响应。设置环境变量 \texttt{NOTEBOOK\_TEST\_MODE=1} 会强制启用模拟模式，无需依赖任何 LLM，即可在 CI 中安全地测试。
+\end{keybox}
 
 \section{GPU 架构——从硅片到 LLM 训练}
 \label{gpu-architecture-from-silicon-to-llm-training}
@@ -4787,6 +4855,9 @@ A100 在 108 个 SM 中共有 \textbf{432 个 Tensor Cores}（每个 SM 4 个，
 
 \paragraph{PCIe——主机与设备的链路。}
 \label{pcie-the-host-device-link.}
+
+% PCIe (Peripheral Component Interconnect Express) is the standard bus connecting GPUs to the host CPU and system memory. Its bandwidth directly limits how fast data can be loaded onto the GPU and how quickly results can be returned. Bandwidth has roughly doubled with each generation:
+PCIe（Peripheral Component Interconnect Express）是连接 GPU 与主机 CPU 及系统内存的标准总线。它的带宽直接决定了数据载入 GPU 的速度上限，以及结果传回的快慢。每一代的带宽大约翻一番：
 
 \begin{keybox}[PCIe 各代]
 \begin{center}
@@ -5356,6 +5427,40 @@ Dynamo~\cite{dynamo2025nvidia} 是 NVIDIA 的开源编排层，位于各推理�
 % Reinforcement Learning (RL) is a paradigm where an \textbf{agent} learns to make sequential decisions by interacting with an \textbf{environment}, receiving \textbf{rewards} as feedback, and optimizing its \textbf{policy} to maximize cumulative reward over time~\cite{sutton2018reinforcement}. Unlike supervised learning (which requires labeled input-output pairs), RL discovers optimal behavior through \emph{trial and error}.
 强化学习（Reinforcement Learning，RL）是一种范式，其中\textbf{智能体（agent）}通过与\textbf{环境（environment）}交互、接收\textbf{奖励（rewards）}作为反馈，并优化其\textbf{策略（policy）}以最大化长期累积奖励来学习做出序贯决策~\cite{sutton2018reinforcement}。与监督学习（需要带标签的输入-输出对）不同，RL 通过\emph{试错（trial and error）}来发现最优行为。
 
+\begin{keybox}[GAS 关联——强化学习导论]
+% The GAS can be understood entirely through the RL framework introduced in the following chapter, even though the current prototype uses rule-based logic rather than learned policies.
+尽管当前原型使用的是基于规则的逻辑，而不是学习得到的策略，GAS 仍然可以完全用本章接下来介绍的 RL 框架来理解。
+
+% \textbf{The MDP formulation (\hyperref[the-markov-decision-process-mdp]{\S~The Markov Decision Process}).}
+\textbf{MDP 建模（\hyperref[the-markov-decision-process-mdp]{\S~马尔可夫决策过程}）。}
+% The GAS maps cleanly onto an MDP:
+GAS 可以干净利落地映射为一个 MDP：
+\begin{itemize}
+  % \item \textbf{State} $s_t$: the patient's current physiological context---glucose level (mg/dL), trend, recent meals, activity, active medications, and the last 30 minutes of CGM readings. This is the \texttt{GASState} TypedDict in \texttt{capstone\_gas/gas\_system.py}.
+  \item \textbf{状态} $s_t$：患者当前的生理情境——血糖水平（mg/dL）、趋势、近期饮食、活动、正在使用的药物，以及最近 30 分钟的 CGM 读数。它对应 \texttt{capstone\_gas/gas\_system.py} 中的 \texttt{GASState} TypedDict。
+  % \item \textbf{Action} $a_t$: the Supervisor's routing decision (invoke Monitor, invoke Advisor, send alert, do nothing) plus the Advisor's clinical recommendation (adjust basal rate, recommend snack, escalate to physician).
+  \item \textbf{动作} $a_t$：Supervisor 的路由决策（调用 Monitor、调用 Advisor、发送警报、不做任何操作），加上 Advisor 的临床建议（调整基础率、建议加餐、上报医生）。
+  % \item \textbf{Reward} $r_t$: a composite clinical reward---positive for keeping glucose in the 70--180 mg/dL target range, negative for hypoglycaemic events ($<$70 mg/dL), strongly negative for severe hypoglycaemia ($<$54 mg/dL).
+  \item \textbf{奖励} $r_t$：复合临床奖励——血糖保持在 70--180 mg/dL 目标区间内为正，发生低血糖事件（$<$70 mg/dL）为负，严重低血糖（$<$54 mg/dL）为大幅负值。
+  % \item \textbf{Transition} $P(s_{t+1}|s_t, a_t)$: the patient's physiological response to the recommended action, simulated by the \texttt{CGMSimulator} in \texttt{shared/patient\_data.py}.
+  \item \textbf{状态转移} $P(s_{t+1}|s_t, a_t)$：患者对所建议动作的生理反应，由 \texttt{shared/patient\_data.py} 中的 \texttt{CGMSimulator} 模拟。
+\end{itemize}
+
+% \textbf{Reward shaping (\hyperref[reward-shaping]{\S~Reward Shaping}).}
+\textbf{奖励塑形（\hyperref[reward-shaping]{\S~奖励塑形}）。}
+% The raw clinical reward is sparse---glucose outcomes are only observable 30--60 minutes after an intervention. The GAS uses intermediate signals: the Safety Critic's score (0.0--1.0) provides dense per-step feedback. A score $\geq 0.7$ is required for approval, giving the Advisor a continuous reward signal rather than a binary outcome.
+原始的临床奖励很稀疏：干预后要过 30--60 分钟才能观察到血糖结果。GAS 因此使用中间信号，由安全评审的打分（0.0--1.0）提供逐步的稠密反馈。得分须 $\geq 0.7$ 才能通过，这样 Advisor 得到的是连续的奖励信号，而不只是二元结果。
+
+% \textbf{Policy gradient intuition (\hyperref[policy-gradient-methods-reinforce]{\S~Policy Gradient Methods}).}
+\textbf{策略梯度的直觉（\hyperref[policy-gradient-methods-reinforce]{\S~策略梯度方法}）。}
+% The Supervisor's routing logic is currently a hand-coded policy (conditional edges in the LangGraph \texttt{StateGraph}). The RL framing makes it clear how to improve it: collect trajectories (sequences of routing decisions and their outcomes), compute returns, and update the policy to increase the probability of decisions that led to good glycaemic outcomes. The chapter notebooks in \texttt{part2\_rl\_methods/} demonstrate this approach.
+Supervisor 的路由逻辑目前是手工编写的策略（LangGraph \texttt{StateGraph} 中的条件边）。从 RL 的角度看，改进路径很清楚：收集轨迹（路由决策序列及其结果），计算回报，再更新策略，提高那些带来良好血糖结果的决策的概率。\texttt{part2\_rl\_methods/} 中的章节 notebook 演示了这种做法。
+
+% \textbf{Exploration vs.\ exploitation.}
+\textbf{探索与利用。}
+% The GAS faces a clinical exploration--exploitation dilemma: should it recommend the known-safe conservative action (exploitation) or try a more aggressive intervention that might work better (exploration)? The $\epsilon$-greedy and softmax exploration strategies described in the following chapter inform the Advisor's temperature setting in \texttt{GASLLMClient.chat()}.
+GAS 面临临床上的探索与利用困境：是推荐已知安全的保守动作（利用），还是尝试一种可能效果更好、但更激进的干预（探索）？本章接下来介绍的 $\epsilon$-greedy 和 softmax 探索策略，为 \texttt{GASLLMClient.chat()} 中 Advisor 的温度设置提供了依据。
+\end{keybox}
 \begin{figure}[ht!]
 \centering
 \includegraphics[width=0.85\textwidth]{figures/fig_020_fig20.png}
@@ -5894,6 +5999,7 @@ $\nabla_\theta \log \pi_\theta(a_t|s_t)$ 是提升动作 $a_t$ 概率的方向�
 % \section{Generalized Advantage Estimation (GAE)}
 \section{广义优势估计（Generalized Advantage Estimation，GAE）}
 \label{generalized-advantage-estimation-gae}
+\label{gae-generalised-advantage-estimation}
 
 % \textbf{Motivation}: The Actor-Critic framework needs a good estimate of the advantage $A(s,a) = Q(s,a) - V(s)$ --- how much better was this action than average? But there's a fundamental tension:
 \textbf{动机}：Actor-Critic 框架需要对优势 $A(s,a) = Q(s,a) - V(s)$ 进行良好估计——这个动作比平均水平好多少？但这里存在根本性的张力：
